@@ -36,6 +36,10 @@ interface DayDetailModalProps {
   categories: Category[]
 }
 
+function fetchDayData(date: string) {
+  return Promise.all([getDayExpenses(date), getDayPlannedExpenses(date)])
+}
+
 export default function DayDetailModal({
   date,
   onClose,
@@ -59,18 +63,17 @@ export default function DayDetailModal({
   const [newAmount, setNewAmount] = useState('')
   const [newCategoryId, setNewCategoryId] = useState(categories[0]?.id || '')
   const [newMemo, setNewMemo] = useState('')
+  const [shownDate, setShownDate] = useState(date)
 
-  useEffect(() => {
-    loadData()
-  }, [date])
+  if (shownDate !== date) {
+    setShownDate(date)
+    setLoading(true)
+  }
 
   const loadData = async () => {
     try {
       setLoading(true)
-      const [expensesData, plannedData] = await Promise.all([
-        getDayExpenses(date),
-        getDayPlannedExpenses(date),
-      ])
+      const [expensesData, plannedData] = await fetchDayData(date)
       setExpenses(expensesData)
       setPlannedExpenses(plannedData)
     } catch (error) {
@@ -79,6 +82,27 @@ export default function DayDetailModal({
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    let ignore = false
+
+    void (async () => {
+      try {
+        const [expensesData, plannedData] = await fetchDayData(date)
+        if (ignore) return
+        setExpenses(expensesData)
+        setPlannedExpenses(plannedData)
+      } catch (error) {
+        console.error('Error loading data:', error)
+      } finally {
+        if (!ignore) setLoading(false)
+      }
+    })()
+
+    return () => {
+      ignore = true
+    }
+  }, [date])
 
   const handleEdit = (
     item: Expense | PlannedExpense,
