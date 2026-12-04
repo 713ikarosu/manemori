@@ -133,7 +133,7 @@ export async function getDayExpenses(date: string) {
   if (error) throw error
 
   // データを適切な型に変換
-  const expenses = (data || []).map((item: any) => ({
+  const expenses = (data || []).map((item) => ({
     ...item,
     categories: Array.isArray(item.categories)
       ? item.categories[0]
@@ -166,7 +166,7 @@ export async function getDayPlannedExpenses(date: string) {
   }
 
   // データを適切な型に変換
-  const plannedExpenses = (data || []).map((item: any) => ({
+  const plannedExpenses = (data || []).map((item) => ({
     ...item,
     categories: Array.isArray(item.categories)
       ? item.categories[0]
