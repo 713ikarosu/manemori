@@ -61,7 +61,7 @@ export async function getMonthlyPlannedExpenses(year: number, month: number) {
   }
 
   // Normalize the categories structure
-  const normalizedData = data?.map((item: any) => ({
+  const normalizedData = data?.map((item) => ({
     ...item,
     categories: Array.isArray(item.categories)
       ? item.categories[0]

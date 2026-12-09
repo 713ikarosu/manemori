@@ -78,9 +78,9 @@ export default function CategoryManagement({
     try {
       await deleteCategory(id)
       router.refresh()
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error deleting category:', error)
-      toast.show(error.message || 'カテゴリの削除に失敗しました', { kind: 'error' })
+      toast.show(error instanceof Error ? error.message : 'カテゴリの削除に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }

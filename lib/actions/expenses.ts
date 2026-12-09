@@ -35,7 +35,7 @@ export async function getExpenses(date: string) {
   if (error) throw error
 
   // データを適切な型に変換
-  const expenses = (data || []).map((item: any) => ({
+  const expenses = (data || []).map((item) => ({
     ...item,
     categories: Array.isArray(item.categories)
       ? item.categories[0]
