@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { deleteExpense, updateExpense, Expense } from '@/lib/actions/expenses'
+import { addExpense, deleteExpense, updateExpense, Expense } from '@/lib/actions/expenses'
 import { Category } from '@/lib/actions/categories'
 import { getTodayLocal } from '@/lib/utils/date'
 import { useRouter } from 'next/navigation'
+import { useToast } from './Toast'
 
 interface TodayExpensesProps {
   expenses: Expense[]
@@ -16,6 +17,7 @@ export default function TodayExpenses({
   categories,
 }: TodayExpensesProps) {
   const router = useRouter()
+  const toast = useToast()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editAmount, setEditAmount] = useState('')
   const [editCategoryId, setEditCategoryId] = useState('')
@@ -40,24 +42,44 @@ export default function TodayExpenses({
       })
       setEditingId(null)
       router.refresh()
+      toast.show('保存しました')
     } catch (error) {
       console.error('Error updating expense:', error)
-      alert('出費の更新に失敗しました')
+      toast.show('出費の更新に失敗しました', { kind: 'error' })
     } finally {
       setIsLoading(false)
     }
   }
 
-  const handleDelete = async (expenseId: string) => {
-    if (!confirm('この出費を削除しますか？')) return
+  const handleDelete = async (expense: Expense) => {
+    const backup = {
+      amount: expense.amount,
+      category_id: expense.category_id,
+      memo: expense.memo || '',
+      expense_date: expense.expense_date,
+    }
 
     setIsLoading(true)
     try {
-      await deleteExpense(expenseId)
+      await deleteExpense(expense.id)
       router.refresh()
+      toast.show('削除しました', {
+        action: {
+          label: '取り消し',
+          onClick: async () => {
+            try {
+              await addExpense(backup)
+              router.refresh()
+            } catch (error) {
+              console.error('Error restoring expense:', error)
+              toast.show('復元に失敗しました', { kind: 'error' })
+            }
+          },
+        },
+      })
     } catch (error) {
       console.error('Error deleting expense:', error)
-      alert('出費の削除に失敗しました')
+      toast.show('出費の削除に失敗しました', { kind: 'error' })
     } finally {
       setIsLoading(false)
     }
@@ -202,7 +224,7 @@ export default function TodayExpenses({
                       </svg>
                     </button>
                     <button
-                      onClick={() => handleDelete(expense.id)}
+                      onClick={() => handleDelete(expense)}
                       className="p-2 bg-status-error/10 hover:bg-status-error/20 focus:bg-status-error/10 focus:outline-none focus:ring-2 focus:ring-status-error rounded-lg transition-smooth"
                       aria-label="削除"
                       disabled={isLoading}

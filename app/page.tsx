@@ -3,17 +3,19 @@ import { redirect } from 'next/navigation'
 import { getMonthlyBudget } from '@/lib/actions/budgets'
 import {
   getExpenses,
-  getMonthlyExpenses,
+  getMonthlyExpenseList,
+  getUsageStats,
   getWeeklyExpenses,
 } from '@/lib/actions/expenses'
 import { getMonthlyPlannedExpenses } from '@/lib/actions/plannedExpenses'
 import { getCategories } from '@/lib/actions/categories'
-import { getTodayLocal } from '@/lib/utils/date'
-import BudgetSection from '@/components/BudgetSection'
+import { getMonthRange, getTodayLocal, getTodayPartsJST } from '@/lib/utils/date'
 import RemainingSection from '@/components/RemainingSection'
-import ExpenseForm from '@/components/ExpenseForm'
+import QuickAddSheet from '@/components/QuickAddSheet'
 import TodayExpenses from '@/components/TodayExpenses'
 import PlannedExpenses from '@/components/PlannedExpenses'
+import OverduePlanned from '@/components/OverduePlanned'
+import CategoryBreakdown, { summarizeByCategory } from '@/components/CategoryBreakdown'
 import Header from '@/components/Header'
 import Link from 'next/link'
 
@@ -27,72 +29,79 @@ export default async function Home() {
     redirect('/login')
   }
 
-  const today = new Date()
-  const year = today.getFullYear()
-  const month = today.getMonth() + 1
+  // サーバーはUTCで動くため、年月日は必ず日本時間で求める
+  const { year, month, day } = getTodayPartsJST()
   const todayStr = getTodayLocal()
+  const { daysInMonth } = getMonthRange(year, month)
 
-  // 並列でデータ取得
-  const [monthlyBudget, monthlyExpenses, weeklyExpenses, todayExpenses, plannedExpenses, categories] =
+  const [monthlyBudget, monthList, weeklyExpenses, todayExpenses, plannedExpenses, categories, usage] =
     await Promise.all([
       getMonthlyBudget(year, month),
-      getMonthlyExpenses(year, month),
+      getMonthlyExpenseList(year, month),
       getWeeklyExpenses(),
       getExpenses(todayStr),
       getMonthlyPlannedExpenses(year, month),
       getCategories(),
+      getUsageStats(),
     ])
 
+  const monthSpent = monthList.reduce((sum, e) => sum + e.amount, 0)
   const todayTotal = todayExpenses.reduce((sum, exp) => sum + exp.amount, 0)
-  const monthRemaining = monthlyBudget - monthlyExpenses
 
-  // 出費予定の合計
+  // 未回答の予定（過ぎたものも含む）は残りから引いたままにする
   const plannedTotal = plannedExpenses.reduce((sum, exp) => sum + exp.amount, 0)
-  const monthRemainingWithPlanned = monthRemaining - plannedTotal
+  const overduePlanned = plannedExpenses.filter((p) => p.planned_date < todayStr)
+  const upcomingPlanned = plannedExpenses.filter((p) => p.planned_date >= todayStr)
 
-  // 週の残り計算
-  const daysInMonth = new Date(year, month, 0).getDate()
   const weeklyAverageBudget = Math.floor((monthlyBudget / daysInMonth) * 7)
   const weekRemaining = weeklyAverageBudget - weeklyExpenses
+
+  // よく使う順（同数なら設定の並び順）
+  const orderedCategories = [...categories].sort(
+    (a, b) => (usage.categoryCounts[b.id] || 0) - (usage.categoryCounts[a.id] || 0) || a.sort_order - b.sort_order
+  )
 
   return (
     <div className="min-h-screen bg-background">
       <Header user={user} />
 
-      <main className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-        <BudgetSection
+      <main className="max-w-2xl mx-auto px-4 py-6 pb-32 space-y-5">
+        <RemainingSection
           year={year}
           month={month}
-          budgetAmount={monthlyBudget}
-        />
-
-        <RemainingSection
-          monthRemaining={monthRemaining}
-          monthRemainingWithPlanned={monthRemainingWithPlanned}
+          day={day}
+          daysInMonth={daysInMonth}
+          budget={monthlyBudget}
+          monthSpent={monthSpent}
+          plannedTotal={plannedTotal}
           weekRemaining={weekRemaining}
           todayTotal={todayTotal}
         />
 
-        <ExpenseForm categories={categories} />
+        <OverduePlanned items={overduePlanned} />
+
+        <TodayExpenses expenses={todayExpenses} categories={orderedCategories} />
+
+        <CategoryBreakdown title={`${month}月のカテゴリ別`} items={summarizeByCategory(monthList)} />
 
         <PlannedExpenses
-          plannedExpenses={plannedExpenses}
-          categories={categories}
+          plannedExpenses={upcomingPlanned}
+          categories={orderedCategories}
           year={year}
           month={month}
         />
 
-        <TodayExpenses expenses={todayExpenses} categories={categories} />
-
-        <div className="text-center pb-6">
+        <div className="text-center">
           <Link
             href="/history"
-            className="inline-block bg-primary text-white px-8 py-3 rounded-lg font-semibold hover:bg-primary-dark transition-colors"
+            className="inline-block text-primary font-semibold px-6 py-3 rounded-xl border border-primary/30 hover:bg-primary-subtle transition-smooth"
           >
-            履歴を見る
+            履歴を見る →
           </Link>
         </div>
       </main>
+
+      <QuickAddSheet categories={orderedCategories} presets={usage.presets} />
     </div>
   )
 }

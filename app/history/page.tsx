@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation'
 import { getMonthlyBudget } from '@/lib/actions/budgets'
 import { getMonthlyDataByDay } from '@/lib/actions/calendar'
 import { getCategories } from '@/lib/actions/categories'
-import { getTodayLocal } from '@/lib/utils/date'
+import { getMonthlyExpenseList } from '@/lib/actions/expenses'
+import { getTodayLocal, prevMonthOf } from '@/lib/utils/date'
 import HistoryClient from '@/components/HistoryClient'
 import { Metadata } from 'next'
 
@@ -35,25 +36,25 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const year = params.year ? parseInt(params.year) : defaultYear
   const month = params.month ? parseInt(params.month) : defaultMonth
 
-  // 並列でデータ取得
-  const [monthlyBudget, dailyData, categories] = await Promise.all([
+  const prev = prevMonthOf(year, month)
+
+  const [monthlyBudget, dailyData, categories, expenses, prevExpenses] = await Promise.all([
     getMonthlyBudget(year, month),
     getMonthlyDataByDay(year, month),
     getCategories(),
+    getMonthlyExpenseList(year, month),
+    getMonthlyExpenseList(prev.year, prev.month),
   ])
-
-  const totalExpenses = Object.values(dailyData).reduce(
-    (sum, data) => sum + data.actualAmount,
-    0
-  )
 
   return (
     <HistoryClient
-      initialYear={year}
-      initialMonth={month}
+      user={user}
+      year={year}
+      month={month}
       monthlyBudget={monthlyBudget}
       dailyData={dailyData}
-      totalExpenses={totalExpenses}
+      expenses={expenses}
+      prevExpenses={prevExpenses}
       categories={categories}
     />
   )

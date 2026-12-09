@@ -9,6 +9,7 @@ import {
 } from '@/lib/actions/plannedExpenses'
 import { Category } from '@/lib/actions/categories'
 import { useRouter } from 'next/navigation'
+import { useToast } from './Toast'
 
 interface PlannedExpensesProps {
   plannedExpenses: PlannedExpense[]
@@ -24,6 +25,7 @@ export default function PlannedExpenses({
   month,
 }: PlannedExpensesProps) {
   const router = useRouter()
+  const toast = useToast()
   const [isAdding, setIsAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -42,7 +44,7 @@ export default function PlannedExpenses({
 
   const handleAdd = async () => {
     if (!addAmount || !addCategoryId || !addPlannedDate) {
-      alert('金額、カテゴリ、予定日を入力してください')
+      toast.show('金額、カテゴリ、予定日を入力してください', { kind: 'error' })
       return
     }
 
@@ -60,9 +62,10 @@ export default function PlannedExpenses({
       setAddMemo('')
       setIsAdding(false)
       router.refresh()
+      toast.show('追加しました')
     } catch (error) {
       console.error('Error adding planned expense:', error)
-      alert('出費予定の追加に失敗しました')
+      toast.show('出費予定の追加に失敗しました', { kind: 'error' })
     } finally {
       setIsLoading(false)
     }
@@ -80,22 +83,22 @@ export default function PlannedExpenses({
     const amountValue = parseInt(editAmount)
 
     if (!editAmount.trim() || isNaN(amountValue)) {
-      alert('有効な金額を入力してください')
+      toast.show('有効な金額を入力してください', { kind: 'error' })
       return
     }
 
     if (amountValue < 0) {
-      alert('金額は0以上の値を入力してください')
+      toast.show('金額は0以上の値を入力してください', { kind: 'error' })
       return
     }
 
     if (!editCategoryId) {
-      alert('カテゴリを選択してください')
+      toast.show('カテゴリを選択してください', { kind: 'error' })
       return
     }
 
     if (!editPlannedDate) {
-      alert('予定日を選択してください')
+      toast.show('予定日を選択してください', { kind: 'error' })
       return
     }
 
@@ -109,9 +112,10 @@ export default function PlannedExpenses({
       })
       setEditingId(null)
       router.refresh()
+      toast.show('保存しました')
     } catch (error) {
       console.error('Error updating planned expense:', error)
-      alert('出費予定の更新に失敗しました')
+      toast.show('出費予定の更新に失敗しました', { kind: 'error' })
     } finally {
       setIsLoading(false)
     }
@@ -126,7 +130,7 @@ export default function PlannedExpenses({
       router.refresh()
     } catch (error) {
       console.error('Error deleting planned expense:', error)
-      alert('出費予定の削除に失敗しました')
+      toast.show('出費予定の削除に失敗しました', { kind: 'error' })
     } finally {
       setIsLoading(false)
     }

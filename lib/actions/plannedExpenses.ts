@@ -165,3 +165,48 @@ export async function deletePlannedExpense(id: string) {
 
   revalidatePath('/')
 }
+
+/**
+ * 日付を過ぎた出費予定を「使った」として実際の出費に変換する
+ */
+export async function confirmPlannedExpense(id: string, amount: number) {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    throw new Error('Not authenticated')
+  }
+
+  const { data: planned, error: fetchError } = await supabase
+    .from('planned_expenses')
+    .select('category_id, planned_date, memo')
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .single()
+
+  if (fetchError) throw fetchError
+
+  const { error: insertError } = await supabase.from('expenses').insert({
+    user_id: user.id,
+    amount,
+    category_id: planned.category_id,
+    memo: planned.memo,
+    expense_date: planned.planned_date,
+  })
+
+  if (insertError) throw insertError
+
+  const { error: deleteError } = await supabase
+    .from('planned_expenses')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user.id)
+
+  if (deleteError) throw deleteError
+
+  revalidatePath('/')
+  revalidatePath('/history')
+}

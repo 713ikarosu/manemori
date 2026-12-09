@@ -9,6 +9,7 @@ import {
 import { getDayExpenses, getDayPlannedExpenses } from '@/lib/actions/calendar'
 import { Category } from '@/lib/actions/categories'
 import { useRouter } from 'next/navigation'
+import { useToast } from './Toast'
 
 interface Expense {
   id: string
@@ -42,6 +43,7 @@ export default function DayDetailModal({
   categories,
 }: DayDetailModalProps) {
   const router = useRouter()
+  const toast = useToast()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [plannedExpenses, setPlannedExpenses] = useState<PlannedExpense[]>([])
   const [loading, setLoading] = useState(true)
@@ -113,33 +115,69 @@ export default function DayDetailModal({
       setEditingType(null)
       await loadData()
       router.refresh()
+      toast.show('保存しました')
     } catch (error) {
       console.error('Error updating:', error)
-      alert('更新に失敗しました')
+      toast.show('更新に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }
   }
 
   const handleDelete = async (itemId: string, type: 'actual' | 'planned') => {
-    const message =
-      type === 'actual'
-        ? 'この出費を削除しますか？'
-        : 'この出費予定を削除しますか？'
-    if (!confirm(message)) return
+    if (type === 'planned') {
+      if (!confirm('この出費予定を削除しますか？')) return
+      setIsProcessing(true)
+      try {
+        await deletePlannedExpense(itemId)
+        await loadData()
+        router.refresh()
+      } catch (error) {
+        console.error('Error deleting:', error)
+        toast.show('削除に失敗しました', { kind: 'error' })
+      } finally {
+        setIsProcessing(false)
+      }
+      return
+    }
+
+    const target = expenses.find((e) => e.id === itemId)
+    const backup = target
+      ? {
+          amount: target.amount,
+          category_id: target.category_id,
+          memo: target.memo || '',
+          expense_date: date,
+        }
+      : null
 
     setIsProcessing(true)
     try {
-      if (type === 'actual') {
-        await deleteExpense(itemId)
-      } else {
-        await deletePlannedExpense(itemId)
-      }
+      await deleteExpense(itemId)
       await loadData()
       router.refresh()
+      if (backup) {
+        toast.show('削除しました', {
+          action: {
+            label: '取り消し',
+            onClick: async () => {
+              try {
+                await addExpense(backup)
+                await loadData()
+                router.refresh()
+              } catch (error) {
+                console.error('Error restoring expense:', error)
+                toast.show('復元に失敗しました', { kind: 'error' })
+              }
+            },
+          },
+        })
+      } else {
+        toast.show('削除しました')
+      }
     } catch (error) {
       console.error('Error deleting:', error)
-      alert('削除に失敗しました')
+      toast.show('削除に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }
@@ -147,7 +185,7 @@ export default function DayDetailModal({
 
   const handleAddExpense = async () => {
     if (!newAmount || !newCategoryId) {
-      alert('金額とカテゴリを入力してください')
+      toast.show('金額とカテゴリを入力してください', { kind: 'error' })
       return
     }
 
@@ -165,9 +203,10 @@ export default function DayDetailModal({
       setIsAdding(false)
       await loadData()
       router.refresh()
+      toast.show('追加しました')
     } catch (error) {
       console.error('Error adding expense:', error)
-      alert('出費の追加に失敗しました')
+      toast.show('出費の追加に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }

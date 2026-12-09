@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { setMonthlyBudget } from '@/lib/actions/budgets'
 import { useRouter } from 'next/navigation'
+import { useToast } from './Toast'
 
 interface BudgetSectionProps {
   year: number
@@ -16,6 +17,7 @@ export default function BudgetSection({
   budgetAmount,
 }: BudgetSectionProps) {
   const router = useRouter()
+  const toast = useToast()
   const [isEditing, setIsEditing] = useState(false)
   const [newBudget, setNewBudget] = useState(budgetAmount.toString())
   const [isLoading, setIsLoading] = useState(false)
@@ -50,12 +52,12 @@ export default function BudgetSection({
     const budgetValue = parseInt(newBudget)
 
     if (!newBudget.trim() || isNaN(budgetValue)) {
-      alert('有効な金額を入力してください')
+      toast.show('有効な金額を入力してください', { kind: 'error' })
       return
     }
 
     if (budgetValue < 0) {
-      alert('予算は0以上の値を入力してください')
+      toast.show('予算は0以上の値を入力してください', { kind: 'error' })
       return
     }
 
@@ -64,9 +66,10 @@ export default function BudgetSection({
       await setMonthlyBudget(year, month, budgetValue)
       setIsEditing(false)
       router.refresh()
+      toast.show('予算を保存しました')
     } catch (error) {
       console.error('Error saving budget:', error)
-      alert('予算の保存に失敗しました')
+      toast.show('予算の保存に失敗しました', { kind: 'error' })
     } finally {
       setIsLoading(false)
     }
@@ -74,50 +77,21 @@ export default function BudgetSection({
 
   return (
     <>
-      <section className="bg-surface rounded-2xl border border-border p-6 hover:border-primary/30 transition-smooth group animate-fade-in">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary-subtle flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-smooth">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-            </div>
-            <h2 className="text-base font-medium text-foreground-muted">
-              {month}月の予算
-            </h2>
-          </div>
-
-          <button
-            onClick={() => {
-              setNewBudget(budgetAmount.toString())
-              setIsEditing(true)
-            }}
-            className="p-2 hover:bg-primary-subtle rounded-xl transition-smooth group/btn"
-            aria-label="予算を編集"
-          >
-            <svg
-              className="w-5 h-5 text-foreground-muted group-hover/btn:text-primary transition-smooth"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div className="flex items-baseline gap-2 text-foreground">
-          <span className="text-base font-mono opacity-70">¥</span>
-          <span className="text-4xl font-display font-semibold tracking-tight financial-number">
-            {budgetAmount.toLocaleString()}
-          </span>
-        </div>
-      </section>
+      <button
+        onClick={() => {
+          setNewBudget(budgetAmount.toString())
+          setIsEditing(true)
+        }}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface/70 border border-border-subtle text-sm text-foreground-muted hover:text-primary transition-smooth"
+        aria-label="予算を編集"
+      >
+        <span>
+          {month}月の予算 ¥{budgetAmount.toLocaleString()}
+        </span>
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+        </svg>
+      </button>
 
       {/* Modal */}
       {isEditing && (

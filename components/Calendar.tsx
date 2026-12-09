@@ -54,28 +54,29 @@ export default function Calendar({
 
   // 色分けロジック
   const getDailyBudgetColor = (dayTotal: number) => {
-    if (dayTotal === 0) return 'text-gray-400'
+    if (dayTotal === 0) return 'text-foreground-muted'
+    if (monthlyBudget <= 0) return 'text-foreground'
 
     const daysInMonth = new Date(year, month, 0).getDate()
     const dailyAverage = monthlyBudget / daysInMonth
 
-    if (dayTotal <= dailyAverage) return 'text-green-600'
-    if (dayTotal <= dailyAverage * 1.5) return 'text-yellow-600'
-    return 'text-red-600'
+    if (dayTotal <= dailyAverage) return 'text-status-success'
+    if (dayTotal <= dailyAverage * 1.5) return 'text-status-warning'
+    return 'text-status-error'
   }
 
   const calendar = generateCalendar()
   const today = getTodayLocal()
 
   return (
-    <div className="bg-white rounded-xl shadow-sm p-4">
+    <div className="bg-surface rounded-2xl border border-border p-4">
       {/* 曜日ヘッダー */}
       <div className="grid grid-cols-7 gap-1 mb-2">
         {['日', '月', '火', '水', '木', '金', '土'].map((day, index) => (
           <div
             key={day}
             className={`text-center text-sm font-semibold py-2 ${
-              index === 0 ? 'text-red-600' : index === 6 ? 'text-blue-600' : 'text-gray-700'
+              index === 0 ? 'text-status-error' : index === 6 ? 'text-status-info' : 'text-foreground-muted'
             }`}
           >
             {day}
@@ -99,14 +100,14 @@ export default function Calendar({
             <button
               key={cell.date}
               onClick={() => onDateClick(cell.date!)}
-              className={`aspect-square p-1 rounded-lg hover:bg-gray-100 transition-colors ${
+              className={`aspect-square p-1 rounded-lg hover:bg-secondary transition-colors ${
                 isToday ? 'bg-secondary ring-2 ring-primary' : ''
               }`}
             >
               <div className="flex flex-col items-center justify-center h-full gap-0.5">
                 <div
                   className={`text-sm ${
-                    isToday ? 'font-bold text-primary' : 'text-gray-700'
+                    isToday ? 'font-bold text-primary' : 'text-foreground'
                   }`}
                 >
                   {cell.day}
@@ -119,7 +120,7 @@ export default function Calendar({
                   </div>
                 )}
                 {hasPlanned && (
-                  <div className="text-xs font-normal text-gray-400">
+                  <div className="text-[10px] font-normal text-foreground-muted">
                     ({cell.plannedAmount >= 10000
                       ? `${(cell.plannedAmount / 1000).toFixed(1)}k`
                       : cell.plannedAmount.toLocaleString()})
@@ -129,6 +130,17 @@ export default function Calendar({
             </button>
           )
         })}
+      </div>
+      {/* 凡例 */}
+      <div className="mt-4 pt-3 border-t border-border-subtle flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-foreground-muted">
+        {monthlyBudget > 0 && (
+          <>
+            <span><span className="text-status-success font-semibold">●</span> 1日の目安以内</span>
+            <span><span className="text-status-warning font-semibold">●</span> 目安の1.5倍まで</span>
+            <span><span className="text-status-error font-semibold">●</span> 1.5倍超</span>
+          </>
+        )}
+        <span>（ ）は出費予定</span>
       </div>
     </div>
   )

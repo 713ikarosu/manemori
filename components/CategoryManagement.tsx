@@ -8,6 +8,7 @@ import {
   Category,
 } from '@/lib/actions/categories'
 import { useRouter } from 'next/navigation'
+import { useToast } from './Toast'
 
 interface CategoryManagementProps {
   categories: Category[]
@@ -17,6 +18,7 @@ export default function CategoryManagement({
   categories,
 }: CategoryManagementProps) {
   const router = useRouter()
+  const toast = useToast()
   const [isAdding, setIsAdding] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -25,7 +27,7 @@ export default function CategoryManagement({
 
   const handleAdd = async () => {
     if (!newCategoryName.trim()) {
-      alert('カテゴリ名を入力してください')
+      toast.show('カテゴリ名を入力してください', { kind: 'error' })
       return
     }
 
@@ -35,9 +37,10 @@ export default function CategoryManagement({
       setNewCategoryName('')
       setIsAdding(false)
       router.refresh()
+      toast.show('追加しました')
     } catch (error) {
       console.error('Error adding category:', error)
-      alert('カテゴリの追加に失敗しました')
+      toast.show('カテゴリの追加に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }
@@ -50,7 +53,7 @@ export default function CategoryManagement({
 
   const handleSaveEdit = async (id: string) => {
     if (!editName.trim()) {
-      alert('カテゴリ名を入力してください')
+      toast.show('カテゴリ名を入力してください', { kind: 'error' })
       return
     }
 
@@ -59,9 +62,10 @@ export default function CategoryManagement({
       await updateCategory(id, editName.trim())
       setEditingId(null)
       router.refresh()
+      toast.show('保存しました')
     } catch (error) {
       console.error('Error updating category:', error)
-      alert('カテゴリの更新に失敗しました')
+      toast.show('カテゴリの更新に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }
@@ -76,7 +80,7 @@ export default function CategoryManagement({
       router.refresh()
     } catch (error: any) {
       console.error('Error deleting category:', error)
-      alert(error.message || 'カテゴリの削除に失敗しました')
+      toast.show(error.message || 'カテゴリの削除に失敗しました', { kind: 'error' })
     } finally {
       setIsProcessing(false)
     }
