@@ -1,14 +1,29 @@
 'use client'
 
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { Suspense, useState } from 'react'
 import Image from 'next/image'
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginContent />
+    </Suspense>
+  )
+}
+
+function LoginContent() {
   const router = useRouter()
   const supabase = createClient()
-  const [error, setError] = useState<string | null>(null)
+  const errorCode = useSearchParams().get('error')
+  const [error, setError] = useState<string | null>(
+    errorCode === 'not_allowed'
+      ? 'このアカウントでは利用できません。'
+      : errorCode
+        ? 'ログインに失敗しました。もう一度お試しください。'
+        : null
+  )
 
   const handleGoogleLogin = async () => {
     setError(null)

@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isEmailAllowed } from '@/lib/auth/allowlist'
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -34,10 +35,14 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // 認証が必要なページへのアクセス制御（オプション）
-  // if (!user && request.nextUrl.pathname.startsWith('/dashboard')) {
-  //   return NextResponse.redirect(new URL('/login', request.url))
-  // }
+  // 許可していないメールアドレスのユーザーはログアウトさせてログイン画面へ
+  const path = request.nextUrl.pathname
+  if (user && !isEmailAllowed(user.email) && !path.startsWith('/login') && !path.startsWith('/auth')) {
+    await supabase.auth.signOut()
+    const redirect = NextResponse.redirect(new URL('/login?error=not_allowed', request.url))
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c))
+    return redirect
+  }
 
   return supabaseResponse
 }

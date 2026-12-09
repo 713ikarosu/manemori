@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 import { initializeUserCategories } from '@/lib/actions/auth'
+import { isEmailAllowed } from '@/lib/auth/allowlist'
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url)
@@ -43,6 +44,29 @@ export async function GET(request: NextRequest) {
   if (!data.user) {
     console.error('Auth callback - No user data returned')
     return NextResponse.redirect(`${origin}/login?error=no_user`)
+  }
+
+  if (!isEmailAllowed(data.user.email)) {
+    console.warn('Auth callback - Email not allowed')
+    const denied = NextResponse.redirect(`${origin}/login?error=not_allowed`)
+    const denySupabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return response.cookies.getAll()
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              denied.cookies.set(name, value, options)
+            )
+          },
+        },
+      }
+    )
+    await denySupabase.auth.signOut()
+    return denied
   }
 
   console.log('Auth callback - Success! User ID:', data.user.id)
